@@ -35,13 +35,15 @@ public class MyMod implements ClientModInitializer {
     public static KeyBinding zoom;
     public static boolean zoomEnabled = true;
     private static KeyBinding toggle, menu;
+    private static java.util.Set<String> myServers;
     private static boolean showHud = true;
     private static final String[] NAMES = {"FPS", "Координаты", "WASD", "Зум", "CPS", "Пинг", "Часы", "Броня", "Авто-бег",
             "След", "Кит. шляпа", "Круг прыжка", "Эффект удара", "Звук удара", "Прицел", "Цель", "Зелья", "Название", "Яркость",
-            "Частицы", "Время", "Без дождя", "Аура", "Крылья", "Блок", "Тонировка"};
+            "Частицы", "Время", "Без дождя", "Аура", "Крылья", "Блок", "Тонировка", "Триггер-бот", "Амбиенс"};
     private static final boolean[] ON = {true, true, true, true, true, true, true, true, false,
             false, false, true, true, true, false, true, true, true, false,
-            false, false, false, false, false, false, false};
+            false, false, false, false, false, false, false,
+            false, false};
     public static float zoomFactor = 4;
     private static final String[] SET_NAMES = {"Сила зума", "Длина следа", "Толщина следа", "Ширина шляпы",
             "Высота шляпы", "Радиус круга", "Частиц удара", "Тон звука", "Длина прицела", "Отступ прицела", "Оттенок",
@@ -56,7 +58,7 @@ public class MyMod implements ClientModInitializer {
     private static boolean brightWas;
 
     private static Text font(String value) {
-        return Text.literal(value).styled(style -> style.withFont(
+        return Text.literal(Lang.en(value)).styled(style -> style.withFont(
                 new net.minecraft.text.StyleSpriteSource.Font(Identifier.of("minecraft", "uniform"))));
     }
 
@@ -110,6 +112,7 @@ public class MyMod implements ClientModInitializer {
         menu = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "Mod menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 
+        Extras.init();
         load();
         loadSettings();
         ClientTickEvents.END_CLIENT_TICK.register(MyMod::tick);
@@ -133,6 +136,18 @@ public class MyMod implements ClientModInitializer {
             }
             return ActionResult.PASS;
         });
+    }
+
+    private static boolean isMyServer(String address) {
+        if (myServers == null) {
+            myServers = new java.util.HashSet<>();
+            try {
+                var path = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mymod-servers.txt");
+                for (String line : java.nio.file.Files.readAllLines(path)) myServers.add(line.trim().toLowerCase());
+            } catch (java.io.IOException ignored) {
+            }
+        }
+        return myServers.contains(address.toLowerCase());
     }
 
     private static void tick(MinecraftClient client) {
@@ -173,6 +188,24 @@ public class MyMod implements ClientModInitializer {
         }
         if (ON[20]) client.world.setTime(client.world.getTime(), (long) VAL[13], false);
         if (ON[21]) client.world.setRainGradient(0);
+
+        var server = client.getCurrentServerEntry();
+        boolean allowed = client.isInSingleplayer() || (server != null && isMyServer(server.address));
+        if (ON[26] && allowed && client.currentScreen == null
+                && client.targetedEntity instanceof LivingEntity target && target.isAlive()
+                && !(target instanceof net.minecraft.entity.player.PlayerEntity)
+                && client.player.getAttackCooldownProgress(0) >= 1) {
+            client.interactionManager.attackEntity(client.player, target);
+            client.player.swingHand(net.minecraft.util.Hand.MAIN_HAND);
+        }
+
+        if (ON[27]) {
+            client.world.setTime(client.world.getTime(), 13000L, false);
+            client.world.setRainGradient(0);
+            client.world.addParticleClient(ParticleTypes.FIREFLY, x + Math.random() * 16 - 8,
+                    y + Math.random() * 4, z + Math.random() * 16 - 8, 0, 0, 0);
+        }
+
     }
 
     private static void drawWorld() {
@@ -709,7 +742,7 @@ public class MyMod implements ClientModInitializer {
     private static class Menu extends Screen {
         private static final String[] CATS = {"HUD", "Игрок", "Визуал", "Эффекты"};
         private static final int[][] COLUMNS = {
-                {0, 1, 2, 4, 5, 6, 7, 15, 16, 17}, {3, 8}, {9, 10, 11, 12, 13, 14, 22, 23, 24}, {18, 19, 20, 21, 25}};
+                {0, 1, 2, 4, 5, 6, 7, 15, 16, 17}, {3, 8, 26}, {9, 10, 11, 12, 13, 14, 22, 23, 24, 27}, {18, 19, 20, 21, 25}};
         private static int cat;
 
         Menu() {
