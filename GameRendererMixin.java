@@ -13,7 +13,7 @@ public class GameRendererMixin {
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     private void mymod$zoom(Camera camera, float tickProgress, boolean changingFov,
                             CallbackInfoReturnable<Float> cir) {
-        if (MyMod.zoom != null && MyMod.zoom.isPressed()) {
+        if (MyMod.zoomEnabled && MyMod.zoom != null && MyMod.zoom.isPressed()) {
             cir.setReturnValue(cir.getReturnValueF() / 4.0f);
         }
     }
