@@ -37,16 +37,20 @@ public class MyMod implements ClientModInitializer {
     private static KeyBinding toggle, menu;
     private static boolean showHud = true;
     private static final String[] NAMES = {"FPS", "Координаты", "WASD", "Зум", "CPS", "Пинг", "Часы", "Броня", "Авто-бег",
-            "След", "Кит. шляпа", "Круг прыжка", "Эффект удара", "Звук удара", "Прицел", "Цель", "Зелья", "Название", "Яркость"};
+            "След", "Кит. шляпа", "Круг прыжка", "Эффект удара", "Звук удара", "Прицел", "Цель", "Зелья", "Название", "Яркость",
+            "Частицы", "Время", "Без дождя", "Аура", "Крылья", "Блок", "Тонировка"};
     private static final boolean[] ON = {true, true, true, true, true, true, true, true, false,
-            false, false, true, true, true, false, true, true, true, false};
+            false, false, true, true, true, false, true, true, true, false,
+            false, false, false, false, false, false, false};
     public static float zoomFactor = 4;
     private static final String[] SET_NAMES = {"Сила зума", "Длина следа", "Толщина следа", "Ширина шляпы",
-            "Высота шляпы", "Радиус круга", "Частиц удара", "Тон звука", "Длина прицела", "Отступ прицела", "Оттенок"};
-    private static final int[] SET_MODULE = {3, 9, 9, 10, 10, 11, 12, 13, 14, 14, 17};
+            "Высота шляпы", "Радиус круга", "Частиц удара", "Тон звука", "Длина прицела", "Отступ прицела", "Оттенок",
+            "Вид частиц", "Кол-во частиц", "Время суток", "Радиус ауры"};
+    private static final int[] SET_MODULE = {3, 9, 9, 10, 10, 11, 12, 13, 14, 14, 17, 19, 19, 20, 22};
     private static final float[][] LIMITS = {{2, 10, 1}, {10, 80, 10}, {1, 8, 1}, {0.3f, 1.2f, 0.1f},
-            {0.15f, 0.8f, 0.05f}, {0.4f, 2, 0.2f}, {5, 50, 5}, {0.5f, 2, 0.25f}, {2, 12, 1}, {1, 10, 1}, {0, 3, 1}};
-    private static final float[] VAL = {4, 30, 3, 0.6f, 0.35f, 0.8f, 15, 1.5f, 5, 3, 0};
+            {0.15f, 0.8f, 0.05f}, {0.4f, 2, 0.2f}, {5, 50, 5}, {0.5f, 2, 0.25f}, {2, 12, 1}, {1, 10, 1}, {0, 3, 1},
+            {0, 3, 1}, {1, 20, 1}, {0, 23000, 1000}, {0.5f, 2, 0.25f}};
+    private static final float[] VAL = {4, 30, 3, 0.6f, 0.35f, 0.8f, 15, 1.5f, 5, 3, 0, 0, 5, 18000, 1};
     private static final int[] PALETTE = {0xA855F7, 0x7C3AED, 0xC084FC, 0xD946EF};
     private static boolean brightWas;
 
@@ -155,6 +159,17 @@ public class MyMod implements ClientModInitializer {
         if (ON[18]) client.player.addStatusEffect(new StatusEffectInstance(vision, 400, 0, false, false, false));
         else if (brightWas) client.player.removeStatusEffect(vision);
         brightWas = ON[18];
+
+        if (ON[19]) {
+            var types = new net.minecraft.particle.SimpleParticleType[] {
+                    ParticleTypes.END_ROD, ParticleTypes.SNOWFLAKE, ParticleTypes.CHERRY_LEAVES, ParticleTypes.FIREFLY};
+            for (int i = 0; i < (int) VAL[12]; i++) {
+                client.world.addParticleClient(types[(int) VAL[11]], x + Math.random() * 24 - 12,
+                        y + Math.random() * 7, z + Math.random() * 24 - 12, 0, 0, 0);
+            }
+        }
+        if (ON[20]) client.world.setTime(client.world.getTime(), (long) VAL[13], false);
+        if (ON[21]) client.world.setRainGradient(0);
     }
 
     private static void drawWorld() {
@@ -180,6 +195,48 @@ public class MyMod implements ClientModInitializer {
                     last = point;
                 }
             }
+            float tick = client.getRenderTickCounter().getTickProgress(false);
+            Vec3d feet = client.player.getLerpedPos(tick);
+            boolean third = !client.options.getPerspective().isFirstPerson();
+            if (ON[22]) {
+                double turn = System.currentTimeMillis() % 3000 / 3000.0 * Math.PI * 2;
+                for (int i = 0; i < 36; i++) {
+                    if (i % 12 > 7) continue;
+                    double a = turn + Math.PI * 2 * i / 36, b = turn + Math.PI * 2 * (i + 1) / 36;
+                    GizmoDrawing.line(feet.add(Math.cos(a) * VAL[14], 0.1, Math.sin(a) * VAL[14]),
+                            feet.add(Math.cos(b) * VAL[14], 0.1, Math.sin(b) * VAL[14]), 0xFF000000 | accent(), 4.0f);
+                }
+            }
+            if (ON[23] && third) {
+                double yaw = Math.toRadians(client.player.bodyYaw);
+                Vec3d back = new Vec3d(Math.sin(yaw), 0, -Math.cos(yaw));
+                Vec3d side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
+                Vec3d root = feet.add(back.multiply(0.25)).add(0, client.player.isSneaking() ? 0.9 : 1.2, 0);
+                double flap = 0.3 + Math.sin(System.currentTimeMillis() / 250.0) * 0.15;
+                double[][] tips = {{1.1, 0.7}, {1.25, 0.35}, {1.05, 0.0}, {0.75, -0.35}, {0.4, -0.55}};
+                for (int dir = -1; dir <= 1; dir += 2) {
+                    Vec3d previous = root;
+                    for (double[] t : tips) {
+                        Vec3d tip = root.add(side.multiply(dir * t[0])).add(back.multiply(t[0] * flap)).add(0, t[1], 0);
+                        GizmoDrawing.line(root, tip, 0xC0000000 | accent(), 3.0f);
+                        GizmoDrawing.line(previous, tip, 0xFF000000 | accent(), 4.0f);
+                        previous = tip;
+                    }
+                }
+            }
+            if (ON[24] && client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit
+                    && hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
+                var pos = hit.getBlockPos();
+                for (int i = 0; i < 8; i++) {
+                    for (int bit = 1; bit <= 4; bit *= 2) {
+                        if ((i & bit) != 0) continue;
+                        int j = i | bit;
+                        GizmoDrawing.line(new Vec3d(pos.getX() + (i & 1), pos.getY() + (i >> 1 & 1), pos.getZ() + (i >> 2)),
+                                new Vec3d(pos.getX() + (j & 1), pos.getY() + (j >> 1 & 1), pos.getZ() + (j >> 2)),
+                                0xFF000000 | accent(), 3.0f);
+                    }
+                }
+            }
         } catch (IllegalStateException ignored) {
             // no gizmo collector at this point: skip drawing instead of crashing
         }
@@ -200,6 +257,7 @@ public class MyMod implements ClientModInitializer {
         while (!left.isEmpty() && now - left.peek() > 1000) left.poll();
         while (!right.isEmpty() && now - right.peek() > 1000) right.poll();
 
+        if (ON[25]) context.fill(0, 0, w, h, 0x18000000 | accent());
         for (Elem e : ELEMS) if (e.visible()) e.draw(context);
         if (ON[14]) {
             int cx = w / 2, cy = h / 2, len = (int) VAL[8], gap = (int) VAL[9];
@@ -568,9 +626,9 @@ public class MyMod implements ClientModInitializer {
             super(Text.literal("My Mod"));
         }
 
-        private static final String[] TITLES = {"HUD", "Игрок", "Визуалы"};
+        private static final String[] TITLES = {"HUD", "Игрок", "Визуалы", "Ambience"};
         private static final int[][] COLUMNS = {
-                {0, 1, 2, 4, 5, 6, 7, 15, 16, 17}, {3, 8}, {9, 10, 11, 12, 13, 14, 18}};
+                {0, 1, 2, 4, 5, 6, 7, 15, 16, 17}, {3, 8}, {9, 10, 11, 12, 13, 14, 22, 23, 24}, {18, 19, 20, 21, 25}};
 
         private int column(int i) {
             for (int c = 0; c < COLUMNS.length; c++) for (int n : COLUMNS[c]) if (n == i) return c;
@@ -578,7 +636,7 @@ public class MyMod implements ClientModInitializer {
         }
 
         private int cardX(int i) {
-            return width / 2 - 158 + column(i) * 108;
+            return width / 2 - 212 + column(i) * 108;
         }
 
         private int cardY(int i) {
@@ -596,7 +654,7 @@ public class MyMod implements ClientModInitializer {
         public void render(DrawContext context, int mouseX, int mouseY, float delta) {
             int y0 = height / 2 - 104;
             for (int c = 0; c < TITLES.length; c++) {
-                int x = width / 2 - 158 + c * 108;
+                int x = width / 2 - 212 + c * 108;
                 context.fill(x, y0, x + 100, y0 + 204, 0xE8100A1C);
                 context.fill(x, y0, x + 100, y0 + 2, (0xFF000000 | accent()));
                 context.drawCenteredTextWithShadow(textRenderer, font(TITLES[c]), x + 50, y0 + 8, 0xFFFFFFFF);
@@ -609,7 +667,7 @@ public class MyMod implements ClientModInitializer {
                 if (hasSettings(i)) context.drawTextWithShadow(textRenderer, font("⚙"), x + 88, y + 5, 0xFF000000 | accent());
                 context.drawTextWithShadow(textRenderer, font(NAMES[i]), x + 6, y + 5, ON[i] ? 0xFFFFFFFF : 0xFF9D8BB5);
             }
-            context.fill(width / 2 - 158, y0 + 208, width / 2 + 158, y0 + 228, 0xFF5B2A8C);
+            context.fill(width / 2 - 212, y0 + 208, width / 2 + 212, y0 + 228, 0xFF5B2A8C);
             context.drawCenteredTextWithShadow(textRenderer, font("Редактор HUD"), width / 2, y0 + 214, 0xFFFFFFFF);
             super.render(context, mouseX, mouseY, delta);
         }
