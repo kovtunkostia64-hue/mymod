@@ -57,7 +57,7 @@ public class MyMod implements ClientModInitializer {
 
     private static Text font(String value) {
         return Text.literal(value).styled(style -> style.withFont(
-                new net.minecraft.text.StyleSpriteSource.Font(Identifier.of("mymod", "script"))));
+                new net.minecraft.text.StyleSpriteSource.Font(Identifier.of("minecraft", "uniform"))));
     }
 
     private static int accent() {
