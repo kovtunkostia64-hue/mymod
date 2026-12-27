@@ -57,7 +57,7 @@ public class MyMod implements ClientModInitializer {
 
     private static Text font(String value) {
         return Text.literal(value).styled(style -> style.withFont(
-                new net.minecraft.text.StyleSpriteSource.Font(Identifier.of("minecraft", "uniform"))));
+                new net.minecraft.text.StyleSpriteSource.Font(Identifier.of("mymod", "script"))));
     }
 
     private static int accent() {
@@ -430,7 +430,7 @@ public class MyMod implements ClientModInitializer {
             ArrayList<String> t = new ArrayList<>();
             var p = c.player;
             switch (name) {
-                case "Название" -> t.add("MY CLIENT  |  "
+                case "Название" -> t.add("Shadowl Visuals  |  "
                         + (c.getCurrentServerEntry() == null ? "одиночная игра" : c.getCurrentServerEntry().address)
                         + "  |  " + c.getCurrentFps() + " fps  |  " + c.getSession().getUsername());
                 case "Клавиши" -> {
@@ -713,7 +713,7 @@ public class MyMod implements ClientModInitializer {
         private static int cat;
 
         Menu() {
-            super(Text.literal("My Mod"));
+            super(Text.literal("Shadowl Visuals"));
         }
 
         private int px() {
@@ -734,8 +734,8 @@ public class MyMod implements ClientModInitializer {
             context.fill(x0, y0, x0 + 340, y0 + 230, 0xF0120A1E);
             context.fill(x0, y0, x0 + 340, y0 + 2, 0xFF000000 | accent());
             context.fill(x0, y0 + 2, x0 + 92, y0 + 230, 0xF0180E2A);
-            context.drawTextWithShadow(textRenderer, font("MY CLIENT"), x0 + 10, y0 + 10, 0xFF000000 | accent());
-            context.drawTextWithShadow(textRenderer, font("VISUALS"), x0 + 10, y0 + 21, 0xFFFFFFFF);
+            context.drawTextWithShadow(textRenderer, font("Shadowl"), x0 + 10, y0 + 10, 0xFF000000 | accent());
+            context.drawTextWithShadow(textRenderer, font("Visuals"), x0 + 10, y0 + 21, 0xFFFFFFFF);
             for (int c = 0; c < CATS.length; c++) {
                 int y = y0 + 40 + c * 22;
                 boolean hot = c == cat || in(mouseX, mouseY, x0 + 6, y, 80, 18);
