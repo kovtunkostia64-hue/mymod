@@ -37,9 +37,53 @@ public class MyMod implements ClientModInitializer {
     private static KeyBinding toggle, menu;
     private static boolean showHud = true;
     private static final String[] NAMES = {"FPS", "Координаты", "WASD", "Зум", "CPS", "Пинг", "Часы", "Броня", "Авто-бег",
-            "След", "Кит. шляпа", "Круг прыжка", "Эффект удара", "Звук удара", "Прицел", "Цель", "Зелья", "Название"};
+            "След", "Кит. шляпа", "Круг прыжка", "Эффект удара", "Звук удара", "Прицел", "Цель", "Зелья", "Название", "Яркость"};
     private static final boolean[] ON = {true, true, true, true, true, true, true, true, false,
-            false, false, true, true, true, false, true, true, true};
+            false, false, true, true, true, false, true, true, true, false};
+    public static float zoomFactor = 4;
+    private static final String[] SET_NAMES = {"Сила зума", "Длина следа", "Толщина следа", "Ширина шляпы",
+            "Высота шляпы", "Радиус круга", "Частиц удара", "Тон звука", "Длина прицела", "Отступ прицела", "Оттенок"};
+    private static final int[] SET_MODULE = {3, 9, 9, 10, 10, 11, 12, 13, 14, 14, 17};
+    private static final float[][] LIMITS = {{2, 10, 1}, {10, 80, 10}, {1, 8, 1}, {0.3f, 1.2f, 0.1f},
+            {0.15f, 0.8f, 0.05f}, {0.4f, 2, 0.2f}, {5, 50, 5}, {0.5f, 2, 0.25f}, {2, 12, 1}, {1, 10, 1}, {0, 3, 1}};
+    private static final float[] VAL = {4, 30, 3, 0.6f, 0.35f, 0.8f, 15, 1.5f, 5, 3, 0};
+    private static final int[] PALETTE = {0xA855F7, 0x7C3AED, 0xC084FC, 0xD946EF};
+    private static boolean brightWas;
+
+    private static int accent() {
+        return PALETTE[(int) VAL[10]];
+    }
+
+    private static boolean hasSettings(int module) {
+        for (int m : SET_MODULE) if (m == module) return true;
+        return false;
+    }
+
+    private static java.nio.file.Path settingsFile() {
+        return net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("mymod-settings.txt");
+    }
+
+    private static void saveSettings() {
+        ArrayList<String> out = new ArrayList<>();
+        for (float v : VAL) out.add(String.valueOf(v));
+        try {
+            java.nio.file.Files.write(settingsFile(), out);
+        } catch (java.io.IOException ignored) {
+        }
+        zoomFactor = VAL[0];
+    }
+
+    private static void loadSettings() {
+        try {
+            var in = java.nio.file.Files.readAllLines(settingsFile());
+            for (int i = 0; i < in.size() && i < VAL.length; i++) {
+                VAL[i] = Math.max(LIMITS[i][0], Math.min(LIMITS[i][1], Float.parseFloat(in.get(i))));
+            }
+        } catch (java.io.IOException | RuntimeException ignored) {
+        }
+        zoomFactor = VAL[0];
+    }
+
     private static final ArrayDeque<Long> left = new ArrayDeque<>(), right = new ArrayDeque<>();
     private static final ArrayList<Vec3d> trail = new ArrayList<>();
     private static boolean leftWas, rightWas, wasOnGround;
@@ -55,6 +99,7 @@ public class MyMod implements ClientModInitializer {
                 "Mod menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
 
         load();
+        loadSettings();
         ClientTickEvents.END_CLIENT_TICK.register(MyMod::tick);
         HudElementRegistry.addLast(Identifier.of("mymod", "hud"), (context, tickCounter) -> render(context));
         // hide the vanilla crosshair while ours is on
@@ -66,13 +111,13 @@ public class MyMod implements ClientModInitializer {
         AttackEntityCallback.EVENT.register((player, world, hand, entity, hit) -> {
             if (world.isClient()) {
                 if (ON[12]) {
-                    for (int i = 0; i < 15; i++) {
+                    for (int i = 0; i < (int) VAL[6]; i++) {
                         MinecraftClient.getInstance().world.addParticleClient(ParticleTypes.CRIT,
                                 entity.getX() + Math.random() - 0.5, entity.getY() + Math.random() * 1.8,
                                 entity.getZ() + Math.random() - 0.5, 0, 0, 0);
                     }
                 }
-                if (ON[13]) player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, 1.5f);
+                if (ON[13]) player.playSound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, 0.5f, VAL[7]);
             }
             return ActionResult.PASS;
         });
@@ -90,16 +135,21 @@ public class MyMod implements ClientModInitializer {
         double x = client.player.getX(), y = client.player.getY(), z = client.player.getZ();
         if (ON[9]) trail.add(new Vec3d(x, y + 0.1, z));
         else trail.clear();
-        if (trail.size() > 30) trail.remove(0);
+        if (trail.size() > (int) VAL[1]) trail.remove(0);
 
         if (ON[11] && wasOnGround && !client.player.isOnGround() && client.player.getVelocity().y > 0) {
-            DustParticleEffect dust = new DustParticleEffect(0x3DDC84, 0.6f);
+            DustParticleEffect dust = new DustParticleEffect(accent(), 0.6f);
             for (int i = 0; i < 30; i++) {
                 double a = Math.PI * 2 * i / 30;
-                client.world.addParticleClient(dust, x + Math.cos(a) * 0.8, y + 0.05, z + Math.sin(a) * 0.8, 0, 0, 0);
+                client.world.addParticleClient(dust, x + Math.cos(a) * VAL[5], y + 0.05, z + Math.sin(a) * VAL[5], 0, 0, 0);
             }
         }
         wasOnGround = client.player.isOnGround();
+
+        var vision = net.minecraft.entity.effect.StatusEffects.NIGHT_VISION;
+        if (ON[18]) client.player.addStatusEffect(new StatusEffectInstance(vision, 400, 0, false, false, false));
+        else if (brightWas) client.player.removeStatusEffect(vision);
+        brightWas = ON[18];
     }
 
     private static void drawWorld() {
@@ -107,21 +157,21 @@ public class MyMod implements ClientModInitializer {
         if (client.player == null) return;
         try {
             for (int i = 1; i < trail.size(); i++) {
-                int color = (255 * i / trail.size()) << 24 | 0x3DDC84;
+                int color = (255 * i / trail.size()) << 24 | accent();
                 for (double up = 0; up < 0.6; up += 0.15) {
-                    GizmoDrawing.line(trail.get(i - 1).add(0, up, 0), trail.get(i).add(0, up, 0), color, 3.0f);
+                    GizmoDrawing.line(trail.get(i - 1).add(0, up, 0), trail.get(i).add(0, up, 0), color, VAL[2]);
                 }
             }
             if (ON[10] && !client.options.getPerspective().isFirstPerson()) {
                 float delta = client.getRenderTickCounter().getTickProgress(false);
                 Vec3d base = client.player.getLerpedPos(delta).add(0, client.player.getHeight() + 0.02, 0);
-                Vec3d top = base.add(0, 0.35, 0);
-                Vec3d last = base.add(0.6, 0, 0);
+                Vec3d top = base.add(0, VAL[4], 0);
+                Vec3d last = base.add(VAL[3], 0, 0);
                 for (int i = 1; i <= 48; i++) {
                     double a = Math.PI * 2 * i / 48;
-                    Vec3d point = base.add(Math.cos(a) * 0.6, 0, Math.sin(a) * 0.6);
-                    GizmoDrawing.line(top, point, 0x903DDC84, 4.0f);
-                    GizmoDrawing.line(last, point, 0xFF3DDC84, 3.0f);
+                    Vec3d point = base.add(Math.cos(a) * VAL[3], 0, Math.sin(a) * VAL[3]);
+                    GizmoDrawing.line(top, point, 0x90A855F7, 4.0f);
+                    GizmoDrawing.line(last, point, (0xFF000000 | accent()), 3.0f);
                     last = point;
                 }
             }
@@ -146,27 +196,13 @@ public class MyMod implements ClientModInitializer {
         while (!right.isEmpty() && now - right.peek() > 1000) right.poll();
 
         for (Elem e : ELEMS) if (e.visible()) e.draw(context);
-        if (ON[7]) {
-            EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-            for (int i = 0; i < slots.length; i++) {
-                ItemStack stack = client.player.getEquippedStack(slots[i]);
-                context.drawItem(stack, w - 22, h / 2 - 36 + i * 18);
-                context.drawStackOverlay(client.textRenderer, stack, w - 22, h / 2 - 36 + i * 18);
-            }
-        }
         if (ON[14]) {
-            int cx = w / 2, cy = h / 2;
-            context.fill(cx - 8, cy, cx - 3, cy + 1, 0xFF3DDC84);
-            context.fill(cx + 4, cy, cx + 9, cy + 1, 0xFF3DDC84);
-            context.fill(cx, cy - 8, cx + 1, cy - 3, 0xFF3DDC84);
-            context.fill(cx, cy + 4, cx + 1, cy + 9, 0xFF3DDC84);
-        }
-        if (ON[15] && client.targetedEntity instanceof LivingEntity target) {
-            int x = w / 2 + 16, y = h / 2 + 8;
-            float part = Math.min(1, target.getHealth() / target.getMaxHealth());
-            context.fill(x, y, x + 120, y + 28, 0xC0101018);
-            context.drawTextWithShadow(client.textRenderer, target.getName().getString(), x + 5, y + 5, 0xFFFFFFFF);
-            context.fill(x + 5, y + 18, x + 5 + (int) (110 * part), y + 23, 0xFF3DDC84);
+            int cx = w / 2, cy = h / 2, len = (int) VAL[8], gap = (int) VAL[9];
+            int c = 0xFF000000 | accent();
+            context.fill(cx - gap - len, cy, cx - gap, cy + 1, c);
+            context.fill(cx + gap + 1, cy, cx + gap + 1 + len, cy + 1, c);
+            context.fill(cx, cy - gap - len, cx + 1, cy - gap, c);
+            context.fill(cx, cy + gap + 1, cx + 1, cy + gap + 1 + len, c);
         }
     }
 
@@ -175,7 +211,8 @@ public class MyMod implements ClientModInitializer {
             new Elem("Часы", 6, 5, 85), new Elem("Координаты", 1, 5, 105), new Elem("Зелья", 16, 5, 125),
             new Elem("WASD", 2, 5, 150), new Elem("Скорость", -1, 110, 5), new Elem("Биом", -1, 110, 25),
             new Elem("День мира", -1, 110, 45), new Elem("Свет", -1, 110, 65), new Elem("Память", -1, 110, 85),
-            new Elem("Время в игре", -1, 110, 105)};
+            new Elem("Время в игре", -1, 110, 105),
+            new Elem("Броня", 7, 220, 5), new Elem("Цель", 15, 220, 90)};
     private static final long START = System.currentTimeMillis();
 
     private static java.nio.file.Path file() {
@@ -204,6 +241,7 @@ public class MyMod implements ClientModInitializer {
         final int id, startX, startY;
         int x, y, w = 60, h = 16;
         float scale = 1;
+        int color;
         boolean extra;
 
         Elem(String name, int id, int x, int y) {
@@ -223,7 +261,7 @@ public class MyMod implements ClientModInitializer {
         }
 
         String state() {
-            return x + " " + y + " " + scale + " " + visible();
+            return x + " " + y + " " + scale + " " + visible() + " " + color;
         }
 
         void set(String line) {
@@ -232,6 +270,7 @@ public class MyMod implements ClientModInitializer {
             y = Integer.parseInt(a[1]);
             scale = Float.parseFloat(a[2]);
             show(Boolean.parseBoolean(a[3]));
+            color = a.length > 4 ? Integer.parseInt(a[4]) : 0;
         }
 
         boolean over(double mx, double my) {
@@ -288,14 +327,35 @@ public class MyMod implements ClientModInitializer {
                 key(context, "A", c.options.leftKey, 0, 22);
                 key(context, "S", c.options.backKey, 22, 22);
                 key(context, "D", c.options.rightKey, 44, 22);
+            } else if (name.equals("Броня")) {
+                w = 18;
+                h = 72;
+                EquipmentSlot[] slots = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+                for (int i = 0; i < slots.length; i++) {
+                    ItemStack stack = c.player.getEquippedStack(slots[i]);
+                    context.drawItem(stack, 1, 1 + i * 18);
+                    context.drawStackOverlay(c.textRenderer, stack, 1, 1 + i * 18);
+                }
+            } else if (name.equals("Цель")) {
+                w = 120;
+                h = 28;
+                LivingEntity target = c.targetedEntity instanceof LivingEntity found ? found : null;
+                if (target != null || c.currentScreen instanceof Editor) {
+                    float part = target == null ? 1 : Math.min(1, target.getHealth() / target.getMaxHealth());
+                    context.fill(0, 0, w, h, 0xC01A0E2E);
+                    context.drawTextWithShadow(c.textRenderer,
+                            target == null ? "Цель" : target.getName().getString(), 5, 5, 0xFFFFFFFF);
+                    context.fill(5, 18, 5 + (int) (110 * part), 23, 0xFF000000 | accent());
+                }
             } else {
                 ArrayList<String> t = text(c);
                 w = 50;
                 for (String line : t) w = Math.max(w, c.textRenderer.getWidth(line) + 12);
                 h = t.size() * 11 + 5;
-                context.fill(0, 0, w, h, 0xB0101420);
+                context.fill(0, 0, w, h, 0xB01A0E2E);
                 for (int i = 0; i < t.size(); i++) {
-                    context.drawCenteredTextWithShadow(c.textRenderer, t.get(i), w / 2, 4 + i * 11, 0xFFFFFFFF);
+                    context.drawCenteredTextWithShadow(c.textRenderer, t.get(i), w / 2, 4 + i * 11,
+                            color == 0 ? 0xFFFFFFFF : 0xFF000000 | PALETTE[color - 1]);
                 }
             }
             m.popMatrix();
@@ -303,7 +363,7 @@ public class MyMod implements ClientModInitializer {
     }
 
     private static void key(DrawContext context, String name, KeyBinding key, int x, int y) {
-        context.fill(x, y, x + 20, y + 20, key.isPressed() ? 0xD05AD1F0 : 0xB0101420);
+        context.fill(x, y, x + 20, y + 20, key.isPressed() ? 0xD0A855F7 : 0xB01A0E2E);
         context.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, name, x + 10, y + 6, 0xFFFFFFFF);
     }
 
@@ -341,7 +401,7 @@ public class MyMod implements ClientModInitializer {
         }
 
         private void box(DrawContext context, String label, int x, int y, int w, boolean hot) {
-            context.fill(x, y, x + w, y + 20, hot ? 0xFF2C4A66 : 0xF01A2030);
+            context.fill(x, y, x + w, y + 20, hot ? 0xFF5B2A8C : 0xF0241438);
             context.drawCenteredTextWithShadow(textRenderer, label, x + w / 2, y + 6, 0xFFFFFFFF);
         }
 
@@ -356,11 +416,11 @@ public class MyMod implements ClientModInitializer {
                 e.draw(context);
                 if (e == selected) {
                     context.fill(e.x, e.y + (int) (e.h * e.scale), e.x + (int) (e.w * e.scale),
-                            e.y + (int) (e.h * e.scale) + 2, 0xFF5AD1F0);
+                            e.y + (int) (e.h * e.scale) + 2, (0xFF000000 | accent()));
                 }
             }
             if (adding) {
-                context.fill(width / 2 - 182, height / 2 - 90, width / 2 + 182, height / 2 + 56, 0xF0101420);
+                context.fill(width / 2 - 182, height / 2 - 90, width / 2 + 182, height / 2 + 56, 0xF0160C28);
                 context.drawCenteredTextWithShadow(textRenderer, "Добавить элемент", width / 2, height / 2 - 82, 0xFFFFFFFF);
                 for (int i = 0; i < ELEMS.length; i++) {
                     box(context, ELEMS[i].name + (ELEMS[i].visible() ? " ✔" : " +"), ax(i), ay(i), 112,
@@ -371,13 +431,22 @@ public class MyMod implements ClientModInitializer {
                 box(context, BUTTONS[i], bx(i), height - 62, 70, in(mx, my, bx(i), height - 62, 70, 20));
             }
             context.drawCenteredTextWithShadow(textRenderer,
-                    "ЛКМ: двигать   Колесо: размер   Стрелки: шаг   Del: убрать", width / 2, height - 36, 0xFFCCCCCC);
+                    "ЛКМ: двигать  ПКМ: цвет  Колесо: размер  Del: убрать", width / 2, height - 36, 0xFFCCCCCC);
         }
 
         @Override
         public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-            if (click.button() != 0) return false;
             double mx = click.x(), my = click.y();
+            if (click.button() == 1) {
+                for (Elem e : ELEMS) {
+                    if (e.visible() && e.over(mx, my)) {
+                        remember();
+                        e.color = (e.color + 1) % 5;
+                    }
+                }
+                return true;
+            }
+            if (click.button() != 0) return false;
             for (int i = 0; i < BUTTONS.length; i++) {
                 if (!in(mx, my, bx(i), height - 62, 70, 20)) continue;
                 if (i == 0) adding = !adding;
@@ -475,39 +544,59 @@ public class MyMod implements ClientModInitializer {
             super(Text.literal("My Mod"));
         }
 
+        private static final String[] TITLES = {"HUD", "Игрок", "Визуалы"};
+        private static final int[][] COLUMNS = {
+                {0, 1, 2, 4, 5, 6, 7, 15, 16, 17}, {3, 8}, {9, 10, 11, 12, 13, 14, 18}};
+
+        private int column(int i) {
+            for (int c = 0; c < COLUMNS.length; c++) for (int n : COLUMNS[c]) if (n == i) return c;
+            return 0;
+        }
+
         private int cardX(int i) {
-            return width / 2 - 141 + (i % 3) * 96;
+            return width / 2 - 158 + column(i) * 108;
         }
 
         private int cardY(int i) {
-            return height / 2 - 72 + (i / 3) * 28;
+            int[] list = COLUMNS[column(i)];
+            int row = 0;
+            while (list[row] != i) row++;
+            return height / 2 - 82 + row * 18;
         }
 
         private boolean over(int i, double mx, double my) {
-            return mx >= cardX(i) && mx < cardX(i) + 90 && my >= cardY(i) && my < cardY(i) + 24;
+            return mx >= cardX(i) && mx < cardX(i) + 100 && my >= cardY(i) && my < cardY(i) + 18;
         }
 
         @Override
         public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-            int x0 = width / 2 - 149, y0 = height / 2 - 98;
-            context.fill(x0, y0, x0 + 298, y0 + 198, 0xE0101018);
-            context.fill(x0, y0, x0 + 298, y0 + 2, 0xFF3DDC84);
-            context.drawCenteredTextWithShadow(textRenderer, "MY CLIENT", width / 2, y0 + 10, 0xFFFFFFFF);
+            int y0 = height / 2 - 104;
+            for (int c = 0; c < TITLES.length; c++) {
+                int x = width / 2 - 158 + c * 108;
+                context.fill(x, y0, x + 100, y0 + 204, 0xE8100A1C);
+                context.fill(x, y0, x + 100, y0 + 2, (0xFF000000 | accent()));
+                context.drawCenteredTextWithShadow(textRenderer, TITLES[c], x + 50, y0 + 8, 0xFFFFFFFF);
+            }
             for (int i = 0; i < NAMES.length; i++) {
                 int x = cardX(i), y = cardY(i);
-                context.fill(x, y, x + 90, y + 24, over(i, mouseX, mouseY) ? 0xFF34344A : 0xFF22222E);
-                context.fill(x, y + 22, x + 90, y + 24, ON[i] ? 0xFF3DDC84 : 0xFF555566);
-                context.drawCenteredTextWithShadow(textRenderer, NAMES[i], x + 45, y + 8,
-                        ON[i] ? 0xFF3DDC84 : 0xFF999999);
+                if (ON[i] || over(i, mouseX, mouseY)) {
+                    context.fill(x + 2, y + 1, x + 98, y + 17, ON[i] ? 0xFF5B2A8C : 0xFF2A1A42);
+                }
+                if (hasSettings(i)) context.drawTextWithShadow(textRenderer, "⚙", x + 88, y + 5, 0xFF000000 | accent());
+                context.drawTextWithShadow(textRenderer, NAMES[i], x + 6, y + 5, ON[i] ? 0xFFFFFFFF : 0xFF9D8BB5);
             }
-            context.fill(x0, y0 + 202, x0 + 298, y0 + 222, 0xFF2C4A66);
-            context.drawCenteredTextWithShadow(textRenderer, "Редактор HUD", width / 2, y0 + 208, 0xFFFFFFFF);
+            context.fill(width / 2 - 158, y0 + 208, width / 2 + 158, y0 + 228, 0xFF5B2A8C);
+            context.drawCenteredTextWithShadow(textRenderer, "Редактор HUD", width / 2, y0 + 214, 0xFFFFFFFF);
             super.render(context, mouseX, mouseY, delta);
         }
 
         @Override
         public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
             for (int i = 0; i < NAMES.length; i++) {
+                if (click.button() == 1 && hasSettings(i) && over(i, click.x(), click.y())) {
+                    client.setScreen(new Settings(i));
+                    return true;
+                }
                 if (click.button() == 0 && over(i, click.x(), click.y())) {
                     ON[i] = !ON[i];
                     if (i == 3) zoomEnabled = ON[i];
@@ -526,6 +615,57 @@ public class MyMod implements ClientModInitializer {
         @Override
         public void removed() {
             save();
+        }
+
+        @Override
+        public boolean shouldPause() {
+            return false;
+        }
+    }
+
+    private static class Settings extends Screen {
+        private final int module;
+
+        Settings(int module) {
+            super(Text.literal("Настройки"));
+            this.module = module;
+        }
+
+        @Override
+        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+            int x = width / 2 - 100, y = height / 2 - 50;
+            context.fill(x, y, x + 200, y + 100, 0xF0100A1C);
+            context.fill(x, y, x + 200, y + 2, 0xFF000000 | accent());
+            context.drawCenteredTextWithShadow(textRenderer, NAMES[module], width / 2, y + 10, 0xFFFFFFFF);
+            int row = y + 30;
+            for (int i = 0; i < VAL.length; i++) {
+                if (SET_MODULE[i] != module) continue;
+                context.drawTextWithShadow(textRenderer, SET_NAMES[i], x + 8, row, 0xFFFFFFFF);
+                context.drawTextWithShadow(textRenderer,
+                        "[-]  " + String.format("%.2f", VAL[i]) + "  [+]", x + 110, row, 0xFF000000 | accent());
+                row += 20;
+            }
+            context.drawCenteredTextWithShadow(textRenderer, "Esc: назад", width / 2, y + 85, 0xFF9D8BB5);
+        }
+
+        @Override
+        public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+            int x = width / 2 - 100, row = height / 2 - 20;
+            for (int i = 0; i < VAL.length; i++) {
+                if (SET_MODULE[i] != module) continue;
+                if (click.y() >= row - 5 && click.y() < row + 14 && click.x() >= x + 105) {
+                    float step = click.x() < x + 140 ? -LIMITS[i][2] : LIMITS[i][2];
+                    VAL[i] = Math.max(LIMITS[i][0], Math.min(LIMITS[i][1], VAL[i] + step));
+                    saveSettings();
+                }
+                row += 20;
+            }
+            return true;
+        }
+
+        @Override
+        public void close() {
+            client.setScreen(new Menu());
         }
 
         @Override
