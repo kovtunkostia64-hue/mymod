@@ -707,75 +707,95 @@ public class MyMod implements ClientModInitializer {
     }
 
     private static class Menu extends Screen {
+        private static final String[] CATS = {"HUD", "Игрок", "Визуал", "Эффекты"};
+        private static final int[][] COLUMNS = {
+                {0, 1, 2, 4, 5, 6, 7, 15, 16, 17}, {3, 8}, {9, 10, 11, 12, 13, 14, 22, 23, 24}, {18, 19, 20, 21, 25}};
+        private static int cat;
+
         Menu() {
             super(Text.literal("My Mod"));
         }
 
-        private static final String[] TITLES = {"HUD", "Игрок", "Визуалы", "Ambience"};
-        private static final int[][] COLUMNS = {
-                {0, 1, 2, 4, 5, 6, 7, 15, 16, 17}, {3, 8}, {9, 10, 11, 12, 13, 14, 22, 23, 24}, {18, 19, 20, 21, 25}};
-
-        private int column(int i) {
-            for (int c = 0; c < COLUMNS.length; c++) for (int n : COLUMNS[c]) if (n == i) return c;
-            return 0;
+        private int px() {
+            return width / 2 - 170;
         }
 
-        private int cardX(int i) {
-            return width / 2 - 212 + column(i) * 108;
+        private int py() {
+            return height / 2 - 115;
         }
 
-        private int cardY(int i) {
-            int[] list = COLUMNS[column(i)];
-            int row = 0;
-            while (list[row] != i) row++;
-            return height / 2 - 82 + row * 18;
-        }
-
-        private boolean over(int i, double mx, double my) {
-            return mx >= cardX(i) && mx < cardX(i) + 100 && my >= cardY(i) && my < cardY(i) + 18;
+        private boolean in(double mx, double my, int x, int y, int w, int h) {
+            return mx >= x && mx < x + w && my >= y && my < y + h;
         }
 
         @Override
         public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-            int y0 = height / 2 - 104;
-            for (int c = 0; c < TITLES.length; c++) {
-                int x = width / 2 - 212 + c * 108;
-                context.fill(x, y0, x + 100, y0 + 204, 0xE8100A1C);
-                context.fill(x, y0, x + 100, y0 + 2, (0xFF000000 | accent()));
-                context.drawCenteredTextWithShadow(textRenderer, font(TITLES[c]), x + 50, y0 + 8, 0xFFFFFFFF);
+            int x0 = px(), y0 = py();
+            context.fill(x0, y0, x0 + 340, y0 + 230, 0xF0120A1E);
+            context.fill(x0, y0, x0 + 340, y0 + 2, 0xFF000000 | accent());
+            context.fill(x0, y0 + 2, x0 + 92, y0 + 230, 0xF0180E2A);
+            context.drawTextWithShadow(textRenderer, font("MY CLIENT"), x0 + 10, y0 + 10, 0xFF000000 | accent());
+            context.drawTextWithShadow(textRenderer, font("VISUALS"), x0 + 10, y0 + 21, 0xFFFFFFFF);
+            for (int c = 0; c < CATS.length; c++) {
+                int y = y0 + 40 + c * 22;
+                boolean hot = c == cat || in(mouseX, mouseY, x0 + 6, y, 80, 18);
+                if (hot) context.fill(x0 + 6, y, x0 + 86, y + 18, c == cat ? 0xFF5B2A8C : 0xFF2A1A42);
+                if (c == cat) context.fill(x0 + 4, y, x0 + 6, y + 18, 0xFF000000 | accent());
+                context.drawTextWithShadow(textRenderer, font(CATS[c]), x0 + 14, y + 5, 0xFFFFFFFF);
             }
-            for (int i = 0; i < NAMES.length; i++) {
-                int x = cardX(i), y = cardY(i);
-                if (ON[i] || over(i, mouseX, mouseY)) {
-                    context.fill(x + 2, y + 1, x + 98, y + 17, ON[i] ? 0xFF5B2A8C : 0xFF2A1A42);
-                }
-                if (hasSettings(i)) context.drawTextWithShadow(textRenderer, font("⚙"), x + 88, y + 5, 0xFF000000 | accent());
-                context.drawTextWithShadow(textRenderer, font(NAMES[i]), x + 6, y + 5, ON[i] ? 0xFFFFFFFF : 0xFF9D8BB5);
+            int by = y0 + 230 - 52;
+            context.fill(x0 + 6, by, x0 + 86, by + 18, 0xFF5B2A8C);
+            context.fill(x0 + 6, by + 22, x0 + 86, by + 40, 0xFF5B2A8C);
+            context.drawCenteredTextWithShadow(textRenderer, font("Косметика"), x0 + 46, by + 5, 0xFFFFFFFF);
+            context.drawCenteredTextWithShadow(textRenderer, font("Редактор HUD"), x0 + 46, by + 27, 0xFFFFFFFF);
+
+            context.drawTextWithShadow(textRenderer, font(CATS[cat]), x0 + 102, y0 + 12, 0xFF000000 | accent());
+            int[] list = COLUMNS[cat];
+            for (int r = 0; r < list.length; r++) {
+                int i = list[r], y = y0 + 28 + r * 20, x = x0 + 102;
+                context.fill(x, y, x + 230, y + 18, in(mouseX, mouseY, x, y, 230, 18) ? 0xFF2A1A42 : 0xFF1E1230);
+                context.drawTextWithShadow(textRenderer, font(NAMES[i]), x + 8, y + 5, 0xFFFFFFFF);
+                if (hasSettings(i)) context.drawTextWithShadow(textRenderer, font("⚙"), x + 170, y + 5, 0xFF9D8BB5);
+                context.fill(x + 198, y + 4, x + 224, y + 14, ON[i] ? 0xFF000000 | accent() : 0xFF3A2D52);
+                int knob = ON[i] ? x + 214 : x + 200;
+                context.fill(knob, y + 6, knob + 8, y + 12, 0xFFFFFFFF);
             }
-            context.fill(width / 2 - 149, y0 + 208, width / 2 - 2, y0 + 228, 0xFF5B2A8C);
-            context.fill(width / 2 + 2, y0 + 208, width / 2 + 149, y0 + 228, 0xFF5B2A8C);
-            context.drawCenteredTextWithShadow(textRenderer, font("Косметика"), width / 2 + 75, y0 + 214, 0xFFFFFFFF);
-            context.drawCenteredTextWithShadow(textRenderer, font("Редактор HUD"), width / 2 - 75, y0 + 214, 0xFFFFFFFF);
-            super.render(context, mouseX, mouseY, delta);
+            context.drawTextWithShadow(textRenderer,
+                    font("Клик: вкл/выкл   ПКМ: настройки   Esc: закрыть"), x0 + 102, y0 + 216, 0xFF9D8BB5);
         }
 
         @Override
         public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
-            for (int i = 0; i < NAMES.length; i++) {
-                if (click.button() == 1 && hasSettings(i) && over(i, click.x(), click.y())) {
-                    client.setScreen(new Settings(i));
+            double mx = click.x(), my = click.y();
+            int x0 = px(), y0 = py();
+            if (click.button() == 0) {
+                for (int c = 0; c < CATS.length; c++) {
+                    if (in(mx, my, x0 + 6, y0 + 40 + c * 22, 80, 18)) {
+                        cat = c;
+                        return true;
+                    }
+                }
+                int by = y0 + 230 - 52;
+                if (in(mx, my, x0 + 6, by, 80, 18)) {
+                    client.setScreen(new Wardrobe());
                     return true;
                 }
-                if (click.button() == 0 && over(i, click.x(), click.y())) {
-                    ON[i] = !ON[i];
-                    if (i == 3) zoomEnabled = ON[i];
-                    if (i == 8 && !ON[i]) client.options.sprintKey.setPressed(false);
+                if (in(mx, my, x0 + 6, by + 22, 80, 18)) {
+                    client.setScreen(new Editor());
                     return true;
                 }
             }
-            if (click.button() == 0 && Math.abs(click.x() - width / 2.0) < 149
-                    && click.y() >= height / 2 + 104 && click.y() < height / 2 + 124) {
-                client.setScreen(click.x() < width / 2.0 ? new Editor() : new Wardrobe());
+            int[] list = COLUMNS[cat];
+            for (int r = 0; r < list.length; r++) {
+                int i = list[r];
+                if (!in(mx, my, x0 + 102, y0 + 28 + r * 20, 230, 18)) continue;
+                if (click.button() == 1 && hasSettings(i)) {
+                    client.setScreen(new Settings(i));
+                } else if (click.button() == 0) {
+                    ON[i] = !ON[i];
+                    if (i == 3) zoomEnabled = ON[i];
+                    if (i == 8 && !ON[i]) client.options.sprintKey.setPressed(false);
+                }
                 return true;
             }
             return super.mouseClicked(click, doubled);
