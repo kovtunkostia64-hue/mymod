@@ -45,12 +45,13 @@ public class MyMod implements ClientModInitializer {
     public static float zoomFactor = 4;
     private static final String[] SET_NAMES = {"Сила зума", "Длина следа", "Толщина следа", "Ширина шляпы",
             "Высота шляпы", "Радиус круга", "Частиц удара", "Тон звука", "Длина прицела", "Отступ прицела", "Оттенок",
-            "Вид частиц", "Кол-во частиц", "Время суток", "Радиус ауры"};
-    private static final int[] SET_MODULE = {3, 9, 9, 10, 10, 11, 12, 13, 14, 14, 17, 19, 19, 20, 22};
+            "Вид частиц", "Кол-во частиц", "Время суток", "Радиус ауры", "Шапка", "Крылья", "Рюкзак"};
+    private static final int[] SET_MODULE = {3, 9, 9, 10, 10, 11, 12, 13, 14, 14, 17, 19, 19, 20, 22, -1, -1, -1};
     private static final float[][] LIMITS = {{2, 10, 1}, {10, 80, 10}, {1, 8, 1}, {0.3f, 1.2f, 0.1f},
             {0.15f, 0.8f, 0.05f}, {0.4f, 2, 0.2f}, {5, 50, 5}, {0.5f, 2, 0.25f}, {2, 12, 1}, {1, 10, 1}, {0, 3, 1},
-            {0, 3, 1}, {1, 20, 1}, {0, 23000, 1000}, {0.5f, 2, 0.25f}};
-    private static final float[] VAL = {4, 30, 3, 0.6f, 0.35f, 0.8f, 15, 1.5f, 5, 3, 0, 0, 5, 18000, 1};
+            {0, 3, 1}, {1, 20, 1}, {0, 23000, 1000}, {0.5f, 2, 0.25f},
+            {0, 5, 1}, {0, 4, 1}, {0, 3, 1}};
+    private static final float[] VAL = {4, 30, 3, 0.6f, 0.35f, 0.8f, 15, 1.5f, 5, 3, 0, 0, 5, 18000, 1, 0, 0, 0};
     private static final int[] PALETTE = {0xA855F7, 0x7C3AED, 0xC084FC, 0xD946EF};
     private static boolean brightWas;
 
@@ -91,6 +92,8 @@ public class MyMod implements ClientModInitializer {
         } catch (java.io.IOException | RuntimeException ignored) {
         }
         zoomFactor = VAL[0];
+        ON[10] = VAL[15] > 0;
+        ON[23] = VAL[16] > 0;
     }
 
     private static final ArrayDeque<Long> left = new ArrayDeque<>(), right = new ArrayDeque<>();
@@ -182,19 +185,6 @@ public class MyMod implements ClientModInitializer {
                     GizmoDrawing.line(trail.get(i - 1).add(0, up, 0), trail.get(i).add(0, up, 0), color, VAL[2]);
                 }
             }
-            if (ON[10] && !client.options.getPerspective().isFirstPerson()) {
-                float delta = client.getRenderTickCounter().getTickProgress(false);
-                Vec3d base = client.player.getLerpedPos(delta).add(0, client.player.getHeight() + 0.02, 0);
-                Vec3d top = base.add(0, VAL[4], 0);
-                Vec3d last = base.add(VAL[3], 0, 0);
-                for (int i = 1; i <= 48; i++) {
-                    double a = Math.PI * 2 * i / 48;
-                    Vec3d point = base.add(Math.cos(a) * VAL[3], 0, Math.sin(a) * VAL[3]);
-                    GizmoDrawing.line(top, point, 0x90A855F7, 4.0f);
-                    GizmoDrawing.line(last, point, (0xFF000000 | accent()), 3.0f);
-                    last = point;
-                }
-            }
             float tick = client.getRenderTickCounter().getTickProgress(false);
             Vec3d feet = client.player.getLerpedPos(tick);
             boolean third = !client.options.getPerspective().isFirstPerson();
@@ -207,23 +197,7 @@ public class MyMod implements ClientModInitializer {
                             feet.add(Math.cos(b) * VAL[14], 0.1, Math.sin(b) * VAL[14]), 0xFF000000 | accent(), 4.0f);
                 }
             }
-            if (ON[23] && third) {
-                double yaw = Math.toRadians(client.player.bodyYaw);
-                Vec3d back = new Vec3d(Math.sin(yaw), 0, -Math.cos(yaw));
-                Vec3d side = new Vec3d(Math.cos(yaw), 0, Math.sin(yaw));
-                Vec3d root = feet.add(back.multiply(0.25)).add(0, client.player.isSneaking() ? 0.9 : 1.2, 0);
-                double flap = 0.3 + Math.sin(System.currentTimeMillis() / 250.0) * 0.15;
-                double[][] tips = {{1.1, 0.7}, {1.25, 0.35}, {1.05, 0.0}, {0.75, -0.35}, {0.4, -0.55}};
-                for (int dir = -1; dir <= 1; dir += 2) {
-                    Vec3d previous = root;
-                    for (double[] t : tips) {
-                        Vec3d tip = root.add(side.multiply(dir * t[0])).add(back.multiply(t[0] * flap)).add(0, t[1], 0);
-                        GizmoDrawing.line(root, tip, 0xC0000000 | accent(), 3.0f);
-                        GizmoDrawing.line(previous, tip, 0xFF000000 | accent(), 4.0f);
-                        previous = tip;
-                    }
-                }
-            }
+            if (third) cosmetics(client, feet);
             if (ON[24] && client.crosshairTarget instanceof net.minecraft.util.hit.BlockHitResult hit
                     && hit.getType() == net.minecraft.util.hit.HitResult.Type.BLOCK) {
                 var pos = hit.getBlockPos();
@@ -239,6 +213,117 @@ public class MyMod implements ClientModInitializer {
             }
         } catch (IllegalStateException ignored) {
             // no gizmo collector at this point: skip drawing instead of crashing
+        }
+    }
+
+    private static final String[][] COSMETICS = {
+            {"Нет", "Китайская", "Нимб", "Корона", "Рога", "Цилиндр"},
+            {"Нет", "Энергия", "Ангел", "Демон", "Бабочка"},
+            {"Нет", "Рюкзак", "Джетпак", "Катаны"}};
+
+    private static void draw(Vec3d a, Vec3d b, int color) {
+        GizmoDrawing.line(a, b, color, 3.5f);
+    }
+
+    private static void circle(Vec3d center, double r, int color) {
+        for (int i = 0; i < 32; i++) {
+            double a = Math.PI * 2 * i / 32, b = Math.PI * 2 * (i + 1) / 32;
+            draw(center.add(Math.cos(a) * r, 0, Math.sin(a) * r), center.add(Math.cos(b) * r, 0, Math.sin(b) * r), color);
+        }
+    }
+
+    // point relative to the body: x to the side, y up, z behind the back
+    private static Vec3d at(Vec3d feet, double yaw, double x, double y, double z) {
+        return feet.add(Math.cos(yaw) * x + Math.sin(yaw) * z, y, Math.sin(yaw) * x - Math.cos(yaw) * z);
+    }
+
+    private static void shape(Vec3d feet, double yaw, double dir, double spread, double base, int color, double[][] points) {
+        Vec3d root = at(feet, yaw, 0, base, 0.22), previous = root;
+        for (double[] q : points) {
+            Vec3d next = at(feet, yaw, dir * q[0], base + q[1], 0.22 + q[0] * spread);
+            draw(previous, next, color);
+            draw(root, next, color & 0x80FFFFFF);
+            previous = next;
+        }
+        draw(previous, root, color);
+    }
+
+    private static void cosmetics(MinecraftClient client, Vec3d feet) {
+        double yaw = Math.toRadians(client.player.bodyYaw);
+        int color = 0xFF000000 | accent();
+        double sneak = client.player.isSneaking() ? 0.3 : 0;
+        Vec3d head = feet.add(0, client.player.getHeight() + 0.02, 0);
+        int hat = ON[10] ? Math.max(1, (int) VAL[15]) : 0;
+        if (hat == 1) {
+            circle(head, VAL[3], color);
+            for (int i = 0; i < 32; i++) {
+                double a = Math.PI * 2 * i / 32;
+                draw(head.add(0, VAL[4], 0), head.add(Math.cos(a) * VAL[3], 0, Math.sin(a) * VAL[3]), color & 0x90FFFFFF);
+            }
+        } else if (hat == 2) {
+            circle(head.add(0, 0.25, 0), 0.3, 0xFFFFE066);
+            circle(head.add(0, 0.27, 0), 0.3, 0xFFFFE066);
+        } else if (hat == 3) {
+            circle(head, 0.3, 0xFFFFC83D);
+            for (int i = 0; i < 16; i++) {
+                double a = Math.PI * 2 * i / 16;
+                draw(head.add(Math.cos(a) * 0.3, i % 2 == 0 ? 0.22 : 0.06, Math.sin(a) * 0.3),
+                        head.add(Math.cos(a + Math.PI / 8) * 0.3, i % 2 == 0 ? 0.06 : 0.22, Math.sin(a + Math.PI / 8) * 0.3),
+                        0xFFFFC83D);
+            }
+        } else if (hat == 4) {
+            for (int dir = -1; dir <= 1; dir += 2) {
+                Vec3d a = at(head, yaw, dir * 0.18, -0.08, 0), b = at(head, yaw, dir * 0.34, 0.12, 0);
+                draw(a, b, 0xFFE0203A);
+                draw(b, at(head, yaw, dir * 0.3, 0.32, 0), 0xFFE0203A);
+            }
+        } else if (hat == 5) {
+            circle(head, 0.42, color);
+            for (double up = 0; up <= 0.5; up += 0.1) circle(head.add(0, up, 0), 0.26, color);
+        }
+
+        double flap = 0.3 + Math.sin(System.currentTimeMillis() / 250.0) * 0.2;
+        int wings = ON[23] ? Math.max(1, (int) VAL[16]) : 0;
+        for (int dir = -1; dir <= 1 && wings > 0; dir += 2) {
+            double base = 1.2 - sneak;
+            if (wings == 1) shape(feet, yaw, dir, flap, base, color,
+                    new double[][] {{0.6, 0.5}, {1.25, 0.6}, {0.9, 0.1}, {1.0, -0.3}, {0.4, -0.3}});
+            if (wings == 2) shape(feet, yaw, dir, flap, base, 0xFFFFFFFF,
+                    new double[][] {{0.4, 0.55}, {0.9, 0.8}, {1.3, 0.55}, {1.15, 0.25}, {1.0, -0.05}, {0.75, -0.3}, {0.45, -0.55}});
+            if (wings == 3) shape(feet, yaw, dir, flap, base, 0xFFB0102A,
+                    new double[][] {{0.5, 0.65}, {1.4, 0.7}, {1.15, 0.05}, {0.95, 0.25}, {0.7, -0.25}, {0.55, 0.05}, {0.25, -0.35}});
+            if (wings == 4) {
+                shape(feet, yaw, dir, flap, base, color,
+                        new double[][] {{0.35, 0.6}, {0.85, 0.75}, {1.05, 0.45}, {0.75, 0.1}});
+                shape(feet, yaw, dir, flap, base, 0xFFFF77D0,
+                        new double[][] {{0.7, -0.1}, {0.8, -0.45}, {0.45, -0.7}, {0.2, -0.4}});
+            }
+        }
+
+        int pack = (int) VAL[17];
+        double low = 0.8 - sneak;
+        if (pack == 1) {
+            for (double up = 0; up <= 0.55; up += 0.11) {
+                Vec3d a = at(feet, yaw, -0.22, low + up, 0.16), b = at(feet, yaw, 0.22, low + up, 0.16);
+                Vec3d c = at(feet, yaw, 0.22, low + up, 0.4), d = at(feet, yaw, -0.22, low + up, 0.4);
+                draw(a, b, color);
+                draw(b, c, color);
+                draw(c, d, color);
+                draw(d, a, color);
+            }
+        }
+        for (int dir = -1; dir <= 1; dir += 2) {
+            if (pack == 2) {
+                for (double x = 0.08; x <= 0.24; x += 0.04) {
+                    draw(at(feet, yaw, dir * x, low, 0.25), at(feet, yaw, dir * x, low + 0.55, 0.25), 0xFFB8C0CC);
+                }
+                draw(at(feet, yaw, dir * 0.16, low, 0.25),
+                        at(feet, yaw, dir * 0.16, low - 0.25 - Math.random() * 0.2, 0.25), 0xFFFF8A1F);
+            }
+            if (pack == 3) {
+                draw(at(feet, yaw, dir * -0.35, low - 0.1, 0.2), at(feet, yaw, dir * 0.3, low + 0.65, 0.2), 0xFFDDE6F0);
+                draw(at(feet, yaw, dir * 0.3, low + 0.65, 0.2), at(feet, yaw, dir * 0.45, low + 0.82, 0.2), color);
+            }
         }
     }
 
@@ -667,8 +752,10 @@ public class MyMod implements ClientModInitializer {
                 if (hasSettings(i)) context.drawTextWithShadow(textRenderer, font("⚙"), x + 88, y + 5, 0xFF000000 | accent());
                 context.drawTextWithShadow(textRenderer, font(NAMES[i]), x + 6, y + 5, ON[i] ? 0xFFFFFFFF : 0xFF9D8BB5);
             }
-            context.fill(width / 2 - 212, y0 + 208, width / 2 + 212, y0 + 228, 0xFF5B2A8C);
-            context.drawCenteredTextWithShadow(textRenderer, font("Редактор HUD"), width / 2, y0 + 214, 0xFFFFFFFF);
+            context.fill(width / 2 - 149, y0 + 208, width / 2 - 2, y0 + 228, 0xFF5B2A8C);
+            context.fill(width / 2 + 2, y0 + 208, width / 2 + 149, y0 + 228, 0xFF5B2A8C);
+            context.drawCenteredTextWithShadow(textRenderer, font("Косметика"), width / 2 + 75, y0 + 214, 0xFFFFFFFF);
+            context.drawCenteredTextWithShadow(textRenderer, font("Редактор HUD"), width / 2 - 75, y0 + 214, 0xFFFFFFFF);
             super.render(context, mouseX, mouseY, delta);
         }
 
@@ -688,7 +775,7 @@ public class MyMod implements ClientModInitializer {
             }
             if (click.button() == 0 && Math.abs(click.x() - width / 2.0) < 149
                     && click.y() >= height / 2 + 104 && click.y() < height / 2 + 124) {
-                client.setScreen(new Editor());
+                client.setScreen(click.x() < width / 2.0 ? new Editor() : new Wardrobe());
                 return true;
             }
             return super.mouseClicked(click, doubled);
@@ -747,6 +834,53 @@ public class MyMod implements ClientModInitializer {
         @Override
         public void close() {
             client.setScreen(new Menu());
+        }
+
+        @Override
+        public boolean shouldPause() {
+            return false;
+        }
+    }
+
+    private static class Wardrobe extends Screen {
+        private static final String[] TITLES = {"Шапки", "Крылья", "Рюкзаки"};
+
+        Wardrobe() {
+            super(Text.literal("Косметика"));
+        }
+
+        @Override
+        public void init() {
+            client.options.setPerspective(net.minecraft.client.option.Perspective.THIRD_PERSON_BACK);
+        }
+
+        @Override
+        public void render(DrawContext context, int mouseX, int mouseY, float delta) {
+            for (int c = 0; c < 3; c++) {
+                // columns sit at the sides so the player stays visible
+                int x = c == 0 ? 8 : width - (3 - c) * 92, y = 30;
+                context.drawCenteredTextWithShadow(textRenderer, font(TITLES[c]), x + 42, y, 0xFFFFFFFF);
+                for (int i = 0; i < COSMETICS[c].length; i++) {
+                    int row = y + 14 + i * 20;
+                    context.fill(x, row, x + 84, row + 18, (int) VAL[15 + c] == i ? 0xF05B2A8C : 0xD0100A1C);
+                    context.drawCenteredTextWithShadow(textRenderer, font(COSMETICS[c][i]), x + 42, row + 5, 0xFFFFFFFF);
+                }
+            }
+        }
+
+        @Override
+        public boolean mouseClicked(net.minecraft.client.gui.Click click, boolean doubled) {
+            for (int c = 0; c < 3; c++) {
+                int x = c == 0 ? 8 : width - (3 - c) * 92;
+                int i = (int) Math.floor((click.y() - 44) / 20);
+                if (click.x() >= x && click.x() < x + 84 && i >= 0 && i < COSMETICS[c].length) {
+                    VAL[15 + c] = i;
+                    saveSettings();
+                    ON[10] = VAL[15] > 0;
+                    ON[23] = VAL[16] > 0;
+                }
+            }
+            return true;
         }
 
         @Override
