@@ -50,6 +50,11 @@ public class MyMod implements ClientModInitializer {
     private static final int[] PALETTE = {0xA855F7, 0x7C3AED, 0xC084FC, 0xD946EF};
     private static boolean brightWas;
 
+    private static Text font(String value) {
+        return Text.literal(value).styled(style -> style.withFont(
+                new net.minecraft.text.StyleSpriteSource.Font(Identifier.of("minecraft", "uniform"))));
+    }
+
     private static int accent() {
         return PALETTE[(int) VAL[10]];
     }
@@ -212,7 +217,8 @@ public class MyMod implements ClientModInitializer {
             new Elem("WASD", 2, 5, 150), new Elem("Скорость", -1, 110, 5), new Elem("Биом", -1, 110, 25),
             new Elem("День мира", -1, 110, 45), new Elem("Свет", -1, 110, 65), new Elem("Память", -1, 110, 85),
             new Elem("Время в игре", -1, 110, 105),
-            new Elem("Броня", 7, 220, 5), new Elem("Цель", 15, 220, 90)};
+            new Elem("Броня", 7, 220, 5), new Elem("Цель", 15, 220, 90),
+            new Elem("Клавиши", -1, 220, 130)};
     private static final long START = System.currentTimeMillis();
 
     private static java.nio.file.Path file() {
@@ -281,7 +287,14 @@ public class MyMod implements ClientModInitializer {
             ArrayList<String> t = new ArrayList<>();
             var p = c.player;
             switch (name) {
-                case "Название" -> t.add("MY CLIENT");
+                case "Название" -> t.add("MY CLIENT  |  "
+                        + (c.getCurrentServerEntry() == null ? "одиночная игра" : c.getCurrentServerEntry().address)
+                        + "  |  " + c.getCurrentFps() + " fps  |  " + c.getSession().getUsername());
+                case "Клавиши" -> {
+                    t.add("Зум   [" + zoom.getBoundKeyLocalizedText().getString() + "]");
+                    t.add("Меню   [" + menu.getBoundKeyLocalizedText().getString() + "]");
+                    t.add("HUD   [" + toggle.getBoundKeyLocalizedText().getString() + "]");
+                }
                 case "FPS" -> t.add(c.getCurrentFps() + " FPS");
                 case "CPS" -> t.add(left.size() + " | " + right.size() + " CPS");
                 case "Пинг" -> {
@@ -337,24 +350,36 @@ public class MyMod implements ClientModInitializer {
                     context.drawStackOverlay(c.textRenderer, stack, 1, 1 + i * 18);
                 }
             } else if (name.equals("Цель")) {
-                w = 120;
-                h = 28;
+                w = 130;
+                h = 34;
                 LivingEntity target = c.targetedEntity instanceof LivingEntity found ? found : null;
                 if (target != null || c.currentScreen instanceof Editor) {
-                    float part = target == null ? 1 : Math.min(1, target.getHealth() / target.getMaxHealth());
-                    context.fill(0, 0, w, h, 0xC01A0E2E);
+                    LivingEntity shown = target == null ? c.player : target;
+                    float part = Math.max(0, Math.min(1, shown.getHealth() / shown.getMaxHealth()));
+                    context.fill(0, 0, w, h, 0xD0140B24);
+                    if (shown instanceof net.minecraft.client.network.AbstractClientPlayerEntity player) {
+                        net.minecraft.client.gui.PlayerSkinDrawer.draw(context, player.getSkin(), 5, 5, 24);
+                    } else {
+                        context.fill(5, 5, 29, 29, 0xFF5B2A8C);
+                    }
+                    context.drawTextWithShadow(c.textRenderer, font(shown.getName().getString()), 34, 4, 0xFFFFFFFF);
                     context.drawTextWithShadow(c.textRenderer,
-                            target == null ? "Цель" : target.getName().getString(), 5, 5, 0xFFFFFFFF);
-                    context.fill(5, 18, 5 + (int) (110 * part), 23, 0xFF000000 | accent());
+                            font(String.format("дистанция: %.1f бл.", c.player.distanceTo(shown))), 34, 15, 0xFF9D8BB5);
+                    context.fill(34, 27, 125, 30, 0xFF2A1A42);
+                    context.fill(34, 27, 34 + (int) (91 * part), 30, 0xFF000000 | accent());
                 }
             } else {
                 ArrayList<String> t = text(c);
-                w = 50;
-                for (String line : t) w = Math.max(w, c.textRenderer.getWidth(line) + 12);
+                boolean panel = name.equals("Клавиши") || name.equals("Зелья");
+                if (panel) t.add(0, name.equals("Зелья") ? "Эффекты" : name);
+                w = panel ? 90 : 50;
+                for (String line : t) w = Math.max(w, c.textRenderer.getWidth(font(line)) + 12);
                 h = t.size() * 11 + 5;
-                context.fill(0, 0, w, h, 0xB01A0E2E);
+                context.fill(0, 0, w, h, 0xC0140B24);
+                context.fill(0, 0, w, 1, 0xFF000000 | accent());
+                if (panel) context.fill(4, 13, w - 4, 14, 0x80000000 | accent());
                 for (int i = 0; i < t.size(); i++) {
-                    context.drawCenteredTextWithShadow(c.textRenderer, t.get(i), w / 2, 4 + i * 11,
+                    context.drawCenteredTextWithShadow(c.textRenderer, font(t.get(i)), w / 2, 4 + i * 11,
                             color == 0 ? 0xFFFFFFFF : 0xFF000000 | PALETTE[color - 1]);
                 }
             }
@@ -364,7 +389,7 @@ public class MyMod implements ClientModInitializer {
 
     private static void key(DrawContext context, String name, KeyBinding key, int x, int y) {
         context.fill(x, y, x + 20, y + 20, key.isPressed() ? 0xD0A855F7 : 0xB01A0E2E);
-        context.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, name, x + 10, y + 6, 0xFFFFFFFF);
+        context.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, font(name), x + 10, y + 6, 0xFFFFFFFF);
     }
 
     private static class Editor extends Screen {
@@ -402,7 +427,7 @@ public class MyMod implements ClientModInitializer {
 
         private void box(DrawContext context, String label, int x, int y, int w, boolean hot) {
             context.fill(x, y, x + w, y + 20, hot ? 0xFF5B2A8C : 0xF0241438);
-            context.drawCenteredTextWithShadow(textRenderer, label, x + w / 2, y + 6, 0xFFFFFFFF);
+            context.drawCenteredTextWithShadow(textRenderer, font(label), x + w / 2, y + 6, 0xFFFFFFFF);
         }
 
         @Override
@@ -421,7 +446,7 @@ public class MyMod implements ClientModInitializer {
             }
             if (adding) {
                 context.fill(width / 2 - 182, height / 2 - 90, width / 2 + 182, height / 2 + 56, 0xF0160C28);
-                context.drawCenteredTextWithShadow(textRenderer, "Добавить элемент", width / 2, height / 2 - 82, 0xFFFFFFFF);
+                context.drawCenteredTextWithShadow(textRenderer, font("Добавить элемент"), width / 2, height / 2 - 82, 0xFFFFFFFF);
                 for (int i = 0; i < ELEMS.length; i++) {
                     box(context, ELEMS[i].name + (ELEMS[i].visible() ? " ✔" : " +"), ax(i), ay(i), 112,
                             in(mx, my, ax(i), ay(i), 112, 20));
@@ -430,8 +455,7 @@ public class MyMod implements ClientModInitializer {
             for (int i = 0; i < BUTTONS.length; i++) {
                 box(context, BUTTONS[i], bx(i), height - 62, 70, in(mx, my, bx(i), height - 62, 70, 20));
             }
-            context.drawCenteredTextWithShadow(textRenderer,
-                    "ЛКМ: двигать  ПКМ: цвет  Колесо: размер  Del: убрать", width / 2, height - 36, 0xFFCCCCCC);
+            context.drawCenteredTextWithShadow(textRenderer, font("ЛКМ: двигать  ПКМ: цвет  Колесо: размер  Del: убрать"), width / 2, height - 36, 0xFFCCCCCC);
         }
 
         @Override
@@ -575,18 +599,18 @@ public class MyMod implements ClientModInitializer {
                 int x = width / 2 - 158 + c * 108;
                 context.fill(x, y0, x + 100, y0 + 204, 0xE8100A1C);
                 context.fill(x, y0, x + 100, y0 + 2, (0xFF000000 | accent()));
-                context.drawCenteredTextWithShadow(textRenderer, TITLES[c], x + 50, y0 + 8, 0xFFFFFFFF);
+                context.drawCenteredTextWithShadow(textRenderer, font(TITLES[c]), x + 50, y0 + 8, 0xFFFFFFFF);
             }
             for (int i = 0; i < NAMES.length; i++) {
                 int x = cardX(i), y = cardY(i);
                 if (ON[i] || over(i, mouseX, mouseY)) {
                     context.fill(x + 2, y + 1, x + 98, y + 17, ON[i] ? 0xFF5B2A8C : 0xFF2A1A42);
                 }
-                if (hasSettings(i)) context.drawTextWithShadow(textRenderer, "⚙", x + 88, y + 5, 0xFF000000 | accent());
-                context.drawTextWithShadow(textRenderer, NAMES[i], x + 6, y + 5, ON[i] ? 0xFFFFFFFF : 0xFF9D8BB5);
+                if (hasSettings(i)) context.drawTextWithShadow(textRenderer, font("⚙"), x + 88, y + 5, 0xFF000000 | accent());
+                context.drawTextWithShadow(textRenderer, font(NAMES[i]), x + 6, y + 5, ON[i] ? 0xFFFFFFFF : 0xFF9D8BB5);
             }
             context.fill(width / 2 - 158, y0 + 208, width / 2 + 158, y0 + 228, 0xFF5B2A8C);
-            context.drawCenteredTextWithShadow(textRenderer, "Редактор HUD", width / 2, y0 + 214, 0xFFFFFFFF);
+            context.drawCenteredTextWithShadow(textRenderer, font("Редактор HUD"), width / 2, y0 + 214, 0xFFFFFFFF);
             super.render(context, mouseX, mouseY, delta);
         }
 
@@ -636,16 +660,15 @@ public class MyMod implements ClientModInitializer {
             int x = width / 2 - 100, y = height / 2 - 50;
             context.fill(x, y, x + 200, y + 100, 0xF0100A1C);
             context.fill(x, y, x + 200, y + 2, 0xFF000000 | accent());
-            context.drawCenteredTextWithShadow(textRenderer, NAMES[module], width / 2, y + 10, 0xFFFFFFFF);
+            context.drawCenteredTextWithShadow(textRenderer, font(NAMES[module]), width / 2, y + 10, 0xFFFFFFFF);
             int row = y + 30;
             for (int i = 0; i < VAL.length; i++) {
                 if (SET_MODULE[i] != module) continue;
-                context.drawTextWithShadow(textRenderer, SET_NAMES[i], x + 8, row, 0xFFFFFFFF);
-                context.drawTextWithShadow(textRenderer,
-                        "[-]  " + String.format("%.2f", VAL[i]) + "  [+]", x + 110, row, 0xFF000000 | accent());
+                context.drawTextWithShadow(textRenderer, font(SET_NAMES[i]), x + 8, row, 0xFFFFFFFF);
+                context.drawTextWithShadow(textRenderer, font("[-]  " + String.format("%.2f", VAL[i]) + "  [+]"), x + 110, row, 0xFF000000 | accent());
                 row += 20;
             }
-            context.drawCenteredTextWithShadow(textRenderer, "Esc: назад", width / 2, y + 85, 0xFF9D8BB5);
+            context.drawCenteredTextWithShadow(textRenderer, font("Esc: назад"), width / 2, y + 85, 0xFF9D8BB5);
         }
 
         @Override
